@@ -4,14 +4,14 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const YAML = require('yaml');
 
-const ini = `
-[custom]
-ruleset=🚀 节点选择,[]DOMAIN-SUFFIX,example.com
-ruleset=🐟 漏网之鱼,[]FINAL
-custom_proxy_group=🚀 节点选择`select`.*
-custom_proxy_group=🐟 漏网之鱼`select`[]🚀 节点选择
-enable_rule_generator=true
-`;
+const ini = [
+  '[custom]',
+  'ruleset=🚀 节点选择,[]DOMAIN-SUFFIX,example.com',
+  'ruleset=🐟 漏网之鱼,[]FINAL',
+  'custom_proxy_group=🚀 节点选择`select`.*',
+  'custom_proxy_group=🐟 漏网之鱼`select`[]🚀 节点选择',
+  'enable_rule_generator=true',
+].join('\n');
 
 const clashYaml = `
 proxies:
