@@ -292,6 +292,22 @@ overwrite_original_rules=true
 
 Accounts, short links, and uploads additionally need a connected Vercel Blob store; see the configuration tables above.
 
+### Cloudflare Workers (CFNext adapter only)
+
+The `cloudflare/cfnext-worker` Worker deploys only `POST /api/cfnext`; it does
+not include the Web UI, accounts, short links, or uploads.
+
+```bash
+cd cloudflare/cfnext-worker
+npm install
+npx wrangler secret put CFNEXT_CONVERTER_TOKEN
+npm run deploy
+```
+
+Then set CFNext's converter URL to
+`https://<worker-domain>/api/cfnext?token=<CFNEXT_CONVERTER_TOKEN>`.
+`CFNEXT_CONFIG_URL` is set in `cloudflare/cfnext-worker/wrangler.toml`.
+
 ### Self-hosted
 
 ```bash

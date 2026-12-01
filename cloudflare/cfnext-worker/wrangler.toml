@@ -1,0 +1,9 @@
+name = "cfnext-subconverter"
+main = "src/index.js"
+compatibility_date = "2026-11-29"
+
+[vars]
+CFNEXT_CONFIG_URL = "https://github.com/chris202010/ACL4SSR/raw/refs/heads/A/3.ini"
+
+[observability]
+enabled = true

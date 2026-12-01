@@ -282,6 +282,22 @@ overwrite_original_rules=true
 
 账号、短链接和上传功能还需要连接 Vercel Blob 存储，见上方环境变量说明。
 
+### Cloudflare Workers（仅 CFNext 适配器）
+
+`cloudflare/cfnext-worker` 只部署 `POST /api/cfnext`，不包含 Web UI、账号、
+短链接和上传功能。
+
+```bash
+cd cloudflare/cfnext-worker
+npm install
+npx wrangler secret put CFNEXT_CONVERTER_TOKEN
+npm run deploy
+```
+
+部署后，把 CFNext 的转换器地址填为
+`https://<worker-domain>/api/cfnext?token=<CFNEXT_CONVERTER_TOKEN>`。
+`CFNEXT_CONFIG_URL` 在 `cloudflare/cfnext-worker/wrangler.toml` 中设置。
+
 ### 自托管
 
 ```bash
