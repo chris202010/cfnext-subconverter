@@ -11,6 +11,7 @@
 - **远程配置**：支持 ACL4SSR 风格的 INI 配置文件
 - **代理分组**：根据配置自动生成代理分组
 - **规则加载**：从远程 URL 加载和解析规则集
+- **CFNext 适配器**：通过 `POST /api/cfnext` 接收 CFNext 生成的 Clash YAML，保留原节点并套用 ACL4SSR 分组与规则
 - **Web UI**：友好的用户界面，方便生成转换链接
 - **账号与短链接**：登录后申请固定的短 ID，通过 `/api/s/<id>?token=...` 获取订阅，token 可随时轮换
 - **Serverless**：专为 Vercel/Serverless 部署设计
@@ -21,8 +22,8 @@
 
 ```bash
 # 克隆仓库
-git clone https://github.com/slightc/subconverter-next.git
-cd subconverter-next
+git clone https://github.com/chris202010/cfnext-subconverter.git
+cd cfnext-subconverter
 
 # 安装依赖
 npm install
@@ -81,6 +82,39 @@ curl "http://localhost:3000/api/sub?target=clash&url=https://example.com/sub"
 # 使用远程配置
 curl "http://localhost:3000/api/sub?target=clash&url=https://example.com/sub&config=https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online.ini"
 ```
+
+#### CFNext 适配器
+
+```
+POST /api/cfnext?token=<CFNEXT_CONVERTER_TOKEN>
+```
+
+用于 CFNext 的“订阅转换器地址”。CFNext 会把本地生成的订阅正文以 `text/plain`
+POST 到该地址。本接口只接受 Clash YAML 正文（上限 4 MB），原样保留其中的
+`proxies`，只把 `proxy-groups` 和 `rules` 替换为 ACL4SSR INI 配置生成的分组与
+规则；CFNext 原有的 `pages.dev`、`workers.dev` 直连规则会保留，指向旧分组的
+`listeners` 会删除，非 Clash 正文返回 `415`。
+
+**配置：**
+
+| 变量 | 必填 | 说明 |
+|------|------|------|
+| `CFNEXT_CONVERTER_TOKEN` | 建议 | 设置后请求必须带 `?token=<value>`。 |
+| `CFNEXT_CONFIG_URL` | 否 | ACL4SSR INI 地址，默认 `https://github.com/chris202010/ACL4SSR/raw/refs/heads/A/3.ini`。 |
+
+**CFNext 设置：** 转换器地址填
+`https://<your-domain>/api/cfnext?token=<CFNEXT_CONVERTER_TOKEN>`。
+
+**示例：**
+
+```bash
+curl -X POST "http://localhost:3000/api/cfnext?token=..." \
+  -H 'Content-Type: text/plain; charset=utf-8' \
+  --data-binary @cfnext.yaml
+```
+
+**错误码：** `400` 正文为空，`401` token 错误，`413` 正文超过 4 MB，`415`
+非 Clash 正文，`502` 配置或规则集拉取失败。
 
 #### 上传订阅文件
 
@@ -238,11 +272,15 @@ overwrite_original_rules=true
 
 ### Vercel 部署
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/slightc/subconverter-next)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/chris202010/cfnext-subconverter)
 
-1. 点击上方按钮或从 GitHub 导入
-2. 使用默认设置部署
-3. 访问部署后的 URL
+1. 从 GitHub 导入 `chris202010/cfnext-subconverter`，或点击上方按钮。
+2. 保持 Next.js 默认设置，Production Branch 选 `main`；其他分支只会生成 Preview 部署。
+3. 使用 CFNext 适配器时，部署前先添加 `CFNEXT_CONVERTER_TOKEN`；只有要覆盖默认 INI 配置时才添加 `CFNEXT_CONFIG_URL`。
+4. 部署后，把 CFNext 的转换器地址填为 `https://<your-domain>/api/cfnext?token=<CFNEXT_CONVERTER_TOKEN>`。
+5. 部署后再改环境变量，需要 Redeploy 才会生效。
+
+账号、短链接和上传功能还需要连接 Vercel Blob 存储，见上方环境变量说明。
 
 ### 自托管
 
@@ -264,6 +302,7 @@ src/
 │   │   ├── links/            # 短链接管理
 │   │   ├── s/[id]/route.ts   # 订阅短链接
 │   │   ├── sub/route.ts      # 订阅转换 API
+│   │   ├── cfnext/route.ts   # CFNext Clash YAML 适配器
 │   │   ├── upload/route.ts   # YAML 上传 API
 │   │   └── version/route.ts  # 版本 API
 │   ├── account/page.tsx      # 账号与短链接页面
@@ -274,6 +313,7 @@ src/
 │   ├── auth/                 # 密码哈希与会话 Cookie
 │   ├── store/                # 用户与短链接数据
 │   ├── subconvert.ts         # 共享的转换流程
+│   ├── cfnext.ts             # CFNext Clash YAML 适配器
 │   ├── generators/           # 输出格式生成器
 │   │   ├── clash.ts          # Clash YAML 生成器
 │   │   ├── mixed.ts          # Mixed Base64 生成器

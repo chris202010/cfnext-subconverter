@@ -11,6 +11,7 @@ A subscription converter service built with Next.js, ported from the original C+
 - **Remote Config**: Support ACL4SSR-style INI configuration files
 - **Proxy Groups**: Auto-generate proxy groups based on config
 - **Rules**: Load and parse rulesets from remote URLs
+- **CFNext Adapter**: Accept CFNext-generated Clash YAML via `POST /api/cfnext`, preserve its proxies, and apply ACL4SSR groups/rules
 - **Web UI**: User-friendly interface for generating conversion links
 - **Accounts & Short Links**: Sign in, claim a short fixed ID and serve it as
   `/api/s/<id>?token=...` with a rotatable token
@@ -22,8 +23,8 @@ A subscription converter service built with Next.js, ported from the original C+
 
 ```bash
 # Clone the repository
-git clone https://github.com/slightc/subconverter-next.git
-cd subconverter-next
+git clone https://github.com/chris202010/cfnext-subconverter.git
+cd cfnext-subconverter
 
 # Install dependencies
 npm install
@@ -82,6 +83,40 @@ curl "http://localhost:3000/api/sub?target=clash&url=https://example.com/sub"
 # With remote config
 curl "http://localhost:3000/api/sub?target=clash&url=https://example.com/sub&config=https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/config/ACL4SSR_Online.ini"
 ```
+
+#### CFNext Adapter
+
+```
+POST /api/cfnext?token=<CFNEXT_CONVERTER_TOKEN>
+```
+
+For CFNext's "subscription converter URL" field. CFNext POSTs the subscription
+body it generated locally as `text/plain`. This endpoint accepts Clash YAML
+bodies only (max 4 MB), preserves the original `proxies` exactly, and replaces
+`proxy-groups` and `rules` with the ACL4SSR groups/rules from the configured
+INI file. CFNext's direct rules for `pages.dev` and `workers.dev` are kept,
+stale `listeners` are removed, and non-Clash bodies return `415`.
+
+**Configuration:**
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `CFNEXT_CONVERTER_TOKEN` | Recommended | When set, requests must include `?token=<value>`. |
+| `CFNEXT_CONFIG_URL` | No | ACL4SSR INI URL. Defaults to `https://github.com/chris202010/ACL4SSR/raw/refs/heads/A/3.ini`. |
+
+**CFNext setting:** set the converter URL to
+`https://<your-domain>/api/cfnext?token=<CFNEXT_CONVERTER_TOKEN>`.
+
+**Example:**
+
+```bash
+curl -X POST "http://localhost:3000/api/cfnext?token=..." \
+  -H 'Content-Type: text/plain; charset=utf-8' \
+  --data-binary @cfnext.yaml
+```
+
+**Errors:** `400` empty body, `401` bad token, `413` body over 4 MB, `415`
+unsupported non-Clash body, `502` config or ruleset fetch failed.
 
 #### Upload Subscription File
 
@@ -247,11 +282,15 @@ overwrite_original_rules=true
 
 ### Vercel
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/slightc/subconverter-next)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/chris202010/cfnext-subconverter)
 
-1. Click the button above or import from GitHub
-2. Deploy with default settings
-3. Access your deployment URL
+1. Import `chris202010/cfnext-subconverter` from GitHub, or click the button above.
+2. Keep the default Next.js settings and set the Production Branch to `main`. Other branches create Preview deployments.
+3. Add `CFNEXT_CONVERTER_TOKEN` before deploying if you use the CFNext adapter. Add `CFNEXT_CONFIG_URL` only when overriding the default INI config.
+4. Deploy, then set CFNext's converter URL to `https://<your-domain>/api/cfnext?token=<CFNEXT_CONVERTER_TOKEN>`.
+5. If you change environment variables after deployment, redeploy so the new values take effect.
+
+Accounts, short links, and uploads additionally need a connected Vercel Blob store; see the configuration tables above.
 
 ### Self-hosted
 
@@ -273,6 +312,7 @@ src/
 │   │   ├── links/            # Short link management
 │   │   ├── s/[id]/route.ts   # Short subscription link
 │   │   ├── sub/route.ts      # Subscription conversion API
+│   │   ├── cfnext/route.ts   # CFNext Clash YAML adapter
 │   │   ├── upload/route.ts   # YAML upload API
 │   │   └── version/route.ts  # Version API
 │   ├── account/page.tsx      # Account & short link UI
@@ -283,6 +323,7 @@ src/
 │   ├── auth/                 # Password hashing & session cookies
 │   ├── store/                # User and short link records
 │   ├── subconvert.ts         # Shared conversion pipeline
+│   ├── cfnext.ts             # CFNext Clash YAML adapter
 │   ├── generators/           # Output format generators
 │   │   ├── clash.ts          # Clash YAML generator
 │   │   ├── mixed.ts          # Mixed Base64 generator
